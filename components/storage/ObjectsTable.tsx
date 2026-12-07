@@ -98,8 +98,24 @@ export default function ObjectsTable() {
 
   const filteredObjects = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const folderMap = new Map<string, StorageObject & { isFolder: boolean; displayName: string }>();
-    const files: Array<StorageObject & { isFolder: boolean; displayName: string }> = [];
+
+    if (q) {
+      return objects
+        .filter((obj) => obj.name.toLowerCase().includes(q))
+        .map((obj) => ({
+          ...obj,
+          displayName: obj.name,
+          isFolder: obj.name.endsWith("/"),
+        }));
+    }
+
+    const folderMap = new Map<
+      string,
+      StorageObject & { isFolder: boolean; displayName: string }
+    >();
+    const files: Array<
+      StorageObject & { isFolder: boolean; displayName: string }
+    > = [];
 
     for (const obj of objects) {
       if (currentPath && !obj.name.startsWith(currentPath)) continue;
@@ -129,11 +145,7 @@ export default function ObjectsTable() {
       }
     }
 
-    const combined = [...Array.from(folderMap.values()), ...files];
-    if (!q) return combined;
-    return combined.filter((item) =>
-      item.displayName.toLowerCase().includes(q)
-    );
+    return [...Array.from(folderMap.values()), ...files];
   }, [objects, search, currentPath]);
 
   const breadcrumbs = useMemo(() => {
