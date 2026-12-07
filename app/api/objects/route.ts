@@ -149,6 +149,36 @@ export async function DELETE(req: NextRequest) {
 
     const namespaceName = await getNamespace(client);
 
+    if (objectName.endsWith("/")) {
+      const listed = await client.listObjects({
+        namespaceName,
+        bucketName,
+        prefix: objectName,
+      });
+      const namesToDelete = new Set<string>(
+        (listed.listObjects.objects || []).map((o) => o.name)
+      );
+      namesToDelete.add(objectName);
+
+      for (const name of namesToDelete) {
+        try {
+          await client.deleteObject({
+            namespaceName,
+            bucketName,
+            objectName: name,
+          });
+        } catch {
+          // Ignore if folder marker does not exist as a separate 0-byte object
+        }
+      }
+
+      return NextResponse.json({
+        deleted: true,
+        name: objectName,
+        count: namesToDelete.size,
+      });
+    }
+
     await client.deleteObject({
       namespaceName,
       bucketName,
@@ -158,6 +188,79 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ deleted: true, name: objectName });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to delete object";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const { client, defaultBucket } = getOciClient();
+    const body = await req.json();
+    const bucketName = (body.bucket as string | undefined)?.trim() || defaultBucket;
+    const sourceName = (body.sourceName as string | undefined)?.trim();
+    const rawNewName = (body.newName as string | undefined)?.trim();
+
+    if (!bucketName || !sourceName || !rawNewName) {
+      return NextResponse.json(
+        { error: "bucket, sourceName, and newName are required" },
+        { status: 400 }
+      );
+    }
+
+    const namespaceName = await getNamespace(client);
+
+    if (sourceName.endsWith("/")) {
+      const cleanNew = rawNewName.replace(/^\/+|\/+$/g, "");
+      if (!cleanNew) {
+        return NextResponse.json(
+          { error: "Invalid folder name" },
+          { status: 400 }
+        );
+      }
+      const newPrefix = `${cleanNew}/`;
+
+      const listed = await client.listObjects({
+        namespaceName,
+        bucketName,
+        prefix: sourceName,
+      });
+
+      const items = listed.listObjects.objects || [];
+      for (const item of items) {
+        const suffix = item.name.slice(sourceName.length);
+        await client.renameObject({
+          namespaceName,
+          bucketName,
+          renameObjectDetails: {
+            sourceName: item.name,
+            newName: `${newPrefix}${suffix}`,
+          },
+        });
+      }
+
+      return NextResponse.json({
+        renamed: true,
+        sourceName,
+        newName: newPrefix,
+      });
+    }
+
+    await client.renameObject({
+      namespaceName,
+      bucketName,
+      renameObjectDetails: {
+        sourceName,
+        newName: rawNewName,
+      },
+    });
+
+    return NextResponse.json({
+      renamed: true,
+      sourceName,
+      newName: rawNewName,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to rename object";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

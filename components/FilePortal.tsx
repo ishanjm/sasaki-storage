@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import ProtectedLayout from "@/components/layout/ProtectedLayout";
+import FolderTree from "@/components/storage/FolderTree";
 import ObjectsTable from "@/components/storage/ObjectsTable";
 import QuotaBar from "@/components/storage/QuotaBar";
 import StorageStatsGrid from "@/components/storage/StorageStatsGrid";
@@ -85,7 +86,12 @@ export default function FilePortal() {
 
       <UploadDropzone />
 
-      <ObjectsTable />
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <FolderTree />
+        <div className="min-w-0 flex-1">
+          <ObjectsTable />
+        </div>
+      </div>
     </ProtectedLayout>
   );
 }

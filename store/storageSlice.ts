@@ -176,6 +176,34 @@ export const deleteObject = createAsyncThunk(
   }
 );
 
+export const renameObject = createAsyncThunk(
+  "storage/renameObject",
+  async (
+    {
+      bucket,
+      sourceName,
+      newName,
+    }: { bucket: string; sourceName: string; newName: string },
+    { dispatch, rejectWithValue }
+  ) => {
+    try {
+      const res = await fetch("/api/objects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bucket, sourceName, newName }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return rejectWithValue(data.error || "Failed to rename");
+      }
+      await dispatch(fetchObjects(bucket));
+      return `Renamed "${sourceName}" to "${data.newName}".`;
+    } catch (err) {
+      return rejectWithValue(err instanceof Error ? err.message : "Rename failed");
+    }
+  }
+);
+
 const storageSlice = createSlice({
   name: "storage",
   initialState,
@@ -273,6 +301,16 @@ const storageSlice = createSlice({
       })
       .addCase(deleteObject.rejected, (state, action) => {
         state.error = (action.payload as string) || "Delete failed";
+      })
+      .addCase(renameObject.pending, (state) => {
+        state.error = null;
+        state.statusMessage = null;
+      })
+      .addCase(renameObject.fulfilled, (state, action) => {
+        state.statusMessage = action.payload;
+      })
+      .addCase(renameObject.rejected, (state, action) => {
+        state.error = (action.payload as string) || "Rename failed";
       });
   },
 });

@@ -5,6 +5,7 @@ import { formatBytes, formatDate } from "@/lib/format";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   deleteObject,
+  renameObject,
   setCurrentPath,
   setSearch,
   setViewMode,
@@ -94,12 +95,41 @@ export default function ObjectsTable() {
     }));
   }, [currentPath]);
 
-  const handleDelete = async (objectName: string) => {
+  const handleDelete = async (objectName: string, isFolder: boolean) => {
     if (!selectedBucket) return;
-    if (!window.confirm(`Delete "${objectName}" from ${selectedBucket}?`)) {
+    const label = isFolder ? `folder "${objectName}" and all its contents` : `"${objectName}"`;
+    if (!window.confirm(`Delete ${label} from ${selectedBucket}?`)) {
       return;
     }
     await dispatch(deleteObject({ bucket: selectedBucket, objectName }));
+  };
+
+  const handleRename = async (
+    objectName: string,
+    displayName: string,
+    isFolder: boolean
+  ) => {
+    if (!selectedBucket) return;
+    const cleanDisplay = isFolder ? displayName.replace(/\/$/, "") : displayName;
+    const input = window.prompt(
+      `Rename ${isFolder ? "folder" : "file"}:`,
+      cleanDisplay
+    );
+    if (!input) return;
+    const trimmed = input.trim().replace(/^\/+|\/+$/g, "");
+    if (!trimmed || trimmed === cleanDisplay) return;
+
+    const newName = isFolder
+      ? `${currentPath}${trimmed}/`
+      : `${currentPath}${trimmed}`;
+
+    await dispatch(
+      renameObject({
+        bucket: selectedBucket,
+        sourceName: objectName,
+        newName,
+      })
+    );
   };
 
   return (
@@ -241,15 +271,26 @@ export default function ObjectsTable() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-2">
-                          <a
-                            href={downloadHref}
-                            className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                          >
-                            Download
-                          </a>
+                          {!obj.isFolder && (
+                            <a
+                              href={downloadHref}
+                              className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                            >
+                              Download
+                            </a>
+                          )}
                           <button
                             type="button"
-                            onClick={() => handleDelete(obj.name)}
+                            onClick={() =>
+                              handleRename(obj.name, obj.displayName, obj.isFolder)
+                            }
+                            className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                          >
+                            Rename
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(obj.name, obj.isFolder)}
                             className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50 dark:border-red-900/50 dark:text-red-300 dark:hover:bg-red-950/50"
                           >
                             Delete
@@ -325,16 +366,27 @@ export default function ObjectsTable() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <a
-                      href={downloadHref}
-                      className="flex-1 rounded-md border border-zinc-300 py-1.5 text-center text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                    >
-                      Download
-                    </a>
+                  <div className="flex items-center gap-1.5">
+                    {!obj.isFolder && (
+                      <a
+                        href={downloadHref}
+                        className="flex-1 rounded-md border border-zinc-300 py-1.5 text-center text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                      >
+                        Download
+                      </a>
+                    )}
                     <button
                       type="button"
-                      onClick={() => handleDelete(obj.name)}
+                      onClick={() =>
+                        handleRename(obj.name, obj.displayName, obj.isFolder)
+                      }
+                      className="flex-1 rounded-md border border-zinc-300 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(obj.name, obj.isFolder)}
                       className="flex-1 rounded-md border border-red-200 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-50 dark:border-red-900/50 dark:text-red-300 dark:hover:bg-red-950/50"
                     >
                       Delete
