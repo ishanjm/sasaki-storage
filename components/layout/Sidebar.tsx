@@ -2,21 +2,53 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { RolePermissionEnum, UserPermission } from "@/types/permission";
 
 interface NavItem {
   label: string;
   href: string;
+  requiredPermission?: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Storage Portal", href: "/" },
-  { label: "Users", href: "/users" },
-  { label: "Roles", href: "/roles" },
-  { label: "Permissions", href: "/permissions" },
+  { label: "Users", href: "/users", requiredPermission: UserPermission.read },
+  { label: "Roles", href: "/roles", requiredPermission: RolePermissionEnum.read },
+  {
+    label: "Permissions",
+    href: "/permissions",
+    requiredPermission: RolePermissionEnum.read,
+  },
 ];
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const [permissions, setPermissions] = useState<string[] | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const perms = data?.user?.permissions;
+        const role = String(data?.user?.role || "").toLowerCase().trim();
+        setIsAdmin(role === "admin");
+        setPermissions(Array.isArray(perms) ? perms : []);
+      })
+      .catch(() => {
+        setIsAdmin(false);
+        setPermissions([]);
+      });
+  }, []);
+
+  const visibleItems = NAV_ITEMS.filter((item) => {
+    if (!item.requiredPermission) return true;
+    if (isAdmin) return true;
+    if (!permissions) return false;
+    if (permissions.includes("*")) return true;
+    return permissions.includes(item.requiredPermission);
+  });
 
   return (
     <aside
@@ -27,7 +59,7 @@ export default function Sidebar() {
         Navigation
       </p>
       <nav className="flex flex-row gap-1 overflow-x-auto md:flex-col">
-        {NAV_ITEMS.map((item) => {
+        {visibleItems.map((item) => {
           const isActive = pathname === item.href;
           return (
             <Link
