@@ -38,8 +38,11 @@ export function getOciClient(): OciClientContext {
   }
 
   let privateKey: string;
-  if (privateKeyEnv) {
-    privateKey = privateKeyEnv.replace(/\\n/g, "\n");
+  const inlineKey =
+    privateKeyEnv || (keyFile?.includes("-----BEGIN") ? keyFile : undefined);
+
+  if (inlineKey) {
+    privateKey = inlineKey.replace(/\\n/g, "\n");
   } else {
     const resolvedKeyPath = path.resolve(keyFile!);
     if (!fs.existsSync(resolvedKeyPath)) {
