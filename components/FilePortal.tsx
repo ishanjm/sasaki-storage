@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import TopBar from "@/components/layout/TopBar";
+import ProtectedLayout from "@/components/layout/ProtectedLayout";
 import ObjectsTable from "@/components/storage/ObjectsTable";
 import QuotaBar from "@/components/storage/QuotaBar";
 import StorageStatsGrid from "@/components/storage/StorageStatsGrid";
@@ -66,30 +66,26 @@ export default function FilePortal() {
   const quotaGb = Number(process.env.NEXT_PUBLIC_OCI_FREE_QUOTA_GB) || 20;
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <TopBar />
+    <ProtectedLayout>
+      {error && <AlertBanner variant="error" message={error} />}
+      {statusMessage && (
+        <AlertBanner variant="success" message={statusMessage} />
+      )}
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8">
-        {error && <AlertBanner variant="error" message={error} />}
-        {statusMessage && (
-          <AlertBanner variant="success" message={statusMessage} />
-        )}
+      <StorageStatsGrid
+        totalBytes={storageStats.totalBytes}
+        avgBytes={storageStats.avgBytes}
+        count={storageStats.count}
+        selectedBucket={effectiveBucket}
+        largest={storageStats.largest}
+        latestModified={storageStats.latestModified}
+      />
 
-        <StorageStatsGrid
-          totalBytes={storageStats.totalBytes}
-          avgBytes={storageStats.avgBytes}
-          count={storageStats.count}
-          selectedBucket={effectiveBucket}
-          largest={storageStats.largest}
-          latestModified={storageStats.latestModified}
-        />
+      <QuotaBar usedBytes={storageStats.totalBytes} quotaGb={quotaGb} />
 
-        <QuotaBar usedBytes={storageStats.totalBytes} quotaGb={quotaGb} />
+      <UploadDropzone />
 
-        <UploadDropzone />
-
-        <ObjectsTable />
-      </main>
-    </div>
+      <ObjectsTable />
+    </ProtectedLayout>
   );
 }
