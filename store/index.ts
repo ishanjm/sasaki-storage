@@ -11,6 +11,7 @@ import {
 } from "redux-persist";
 import createWebStorage from "redux-persist/lib/storage/createWebStorage";
 import storageReducer from "./storageSlice";
+import themeReducer from "./themeSlice";
 
 const createNoopStorage = () => ({
   getItem: () => Promise.resolve(null),
@@ -29,8 +30,15 @@ const storagePersistConfig = {
   whitelist: ["selectedBucket", "prefix", "search"],
 };
 
+const themePersistConfig = {
+  key: "theme",
+  storage,
+  whitelist: ["mode"],
+};
+
 const rootReducer = combineReducers({
   storage: persistReducer(storagePersistConfig, storageReducer),
+  theme: persistReducer(themePersistConfig, themeReducer),
 });
 
 export const store = configureStore({
