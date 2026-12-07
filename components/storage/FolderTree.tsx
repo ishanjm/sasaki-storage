@@ -7,6 +7,8 @@ import { setCurrentPath } from "@/store/storageSlice";
 interface TreeNode {
   name: string;
   path: string;
+  parentPath: string;
+  isFolder: boolean;
   children: TreeNode[];
 }
 
@@ -14,25 +16,39 @@ function buildTree(objectNames: string[]): TreeNode[] {
   interface InternalNode {
     name: string;
     path: string;
+    parentPath: string;
+    isFolder: boolean;
     childrenMap: Map<string, InternalNode>;
   }
 
   const rootMap = new Map<string, InternalNode>();
 
   for (const fullName of objectNames) {
-    const slashIdx = fullName.lastIndexOf("/");
-    if (slashIdx === -1) continue;
-    const parts = fullName.slice(0, slashIdx).split("/").filter(Boolean);
+    const isTrailingSlash = fullName.endsWith("/");
+    const parts = fullName.split("/").filter(Boolean);
+    if (parts.length === 0) continue;
 
     let level = rootMap;
     let accumulated = "";
 
-    for (const part of parts) {
-      accumulated += `${part}/`;
-      let node = level.get(part);
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      const isLast = i === parts.length - 1;
+      const isFolder = !isLast || isTrailingSlash;
+      const parentPath = accumulated;
+      accumulated += isFolder ? `${part}/` : part;
+
+      const key = `${isFolder ? "d:" : "f:"}${part}`;
+      let node = level.get(key);
       if (!node) {
-        node = { name: part, path: accumulated, childrenMap: new Map() };
-        level.set(part, node);
+        node = {
+          name: part,
+          path: accumulated,
+          parentPath,
+          isFolder,
+          childrenMap: new Map(),
+        };
+        level.set(key, node);
       }
       level = node.childrenMap;
     }
@@ -40,10 +56,15 @@ function buildTree(objectNames: string[]): TreeNode[] {
 
   const toArray = (map: Map<string, InternalNode>): TreeNode[] =>
     Array.from(map.values())
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort((a, b) => {
+        if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      })
       .map((n) => ({
         name: n.name,
         path: n.path,
+        parentPath: n.parentPath,
+        isFolder: n.isFolder,
         children: toArray(n.childrenMap),
       }));
 
@@ -67,22 +88,41 @@ function FolderIcon({ open }: { open: boolean }) {
   );
 }
 
+function FileIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="currentColor"
+      className="h-3.5 w-3.5 shrink-0 text-zinc-400 dark:text-zinc-500"
+      aria-hidden="true"
+    >
+      <path
+        fillRule="evenodd"
+        d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z"
+        clipRule="evenodd"
+      />
+    </svg>
+  );
+}
+
 function TreeBranch({
   node,
   currentPath,
   expanded,
   onToggle,
-  onSelect,
+  onSelectFolder,
+  onSelectFile,
 }: {
   node: TreeNode;
   currentPath: string;
   expanded: Set<string>;
   onToggle: (path: string) => void;
-  onSelect: (path: string) => void;
+  onSelectFolder: (path: string) => void;
+  onSelectFile: (parentPath: string) => void;
 }) {
   const hasChildren = node.children.length > 0;
   const isExpanded = expanded.has(node.path);
-  const isSelected = currentPath === node.path;
+  const isSelected = node.isFolder && currentPath === node.path;
 
   return (
     <li className="relative">
@@ -114,11 +154,19 @@ function TreeBranch({
 
         <button
           type="button"
-          onClick={() => onSelect(node.path)}
+          onClick={() =>
+            node.isFolder
+              ? onSelectFolder(node.path)
+              : onSelectFile(node.parentPath)
+          }
           className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
           title={node.path}
         >
-          <FolderIcon open={isExpanded || isSelected} />
+          {node.isFolder ? (
+            <FolderIcon open={isExpanded || isSelected} />
+          ) : (
+            <FileIcon />
+          )}
           <span className="truncate font-mono">{node.name}</span>
         </button>
       </div>
@@ -132,7 +180,8 @@ function TreeBranch({
               currentPath={currentPath}
               expanded={expanded}
               onToggle={onToggle}
-              onSelect={onSelect}
+              onSelectFolder={onSelectFolder}
+              onSelectFile={onSelectFile}
             />
           ))}
         </ul>
@@ -151,7 +200,6 @@ export default function FolderTree() {
     [objects]
   );
 
-  // Auto-expand ancestor folders along currentPath
   useEffect(() => {
     if (!currentPath) return;
     const parts = currentPath.split("/").filter(Boolean);
@@ -182,7 +230,7 @@ export default function FolderTree() {
     <aside className="w-full shrink-0 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950 lg:w-64">
       <div className="mb-2 flex items-center justify-between px-2">
         <h2 className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-          Folder Tree
+          Explorer
         </h2>
       </div>
 
@@ -210,10 +258,13 @@ export default function FolderTree() {
                   currentPath={currentPath}
                   expanded={expanded}
                   onToggle={handleToggle}
-                  onSelect={(path) => {
+                  onSelectFolder={(path) => {
                     dispatch(setCurrentPath(path));
                     setExpanded((prev) => new Set(prev).add(path));
                   }}
+                  onSelectFile={(parentPath) =>
+                    dispatch(setCurrentPath(parentPath))
+                  }
                 />
               ))}
             </ul>
