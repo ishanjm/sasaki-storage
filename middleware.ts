@@ -4,10 +4,11 @@ import { jwtVerify } from 'jose';
 
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'fallback_refresh_secret';
 
-const publicRoutes = ['/login', '/register'];
+const publicRoutes = ['/login', '/register', '/verify-email'];
 const publicApiRoutes = [
   '/api/auth/login',
   '/api/auth/register',
+  '/api/auth/verify-email',
   '/api/auth/refresh',
   '/api/auth/logout',
 ];

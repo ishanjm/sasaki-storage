@@ -44,6 +44,8 @@ export async function POST(request: Request) {
       );
     }
 
+    await User.update({ isEmailVerified: false }, { where: { id: (user as any).id } });
+
     const token = jwt.sign(
       { id: (user as any).id, email: (user as any).email, purpose: 'verify-email' },
       JWT_SECRET,

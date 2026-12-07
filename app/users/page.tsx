@@ -383,12 +383,9 @@ export default function UsersPage() {
                     onChange={(e) => setForm({ ...form, status: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                   >
-                    <option
-                      value="active"
-                      disabled={Boolean(editingUser && !editingUser.isEmailVerified)}
-                    >
-                      active
-                    </option>
+                    {!(editingUser && !editingUser.isEmailVerified) && (
+                      <option value="active">active</option>
+                    )}
                     <option value="pending">pending</option>
                     <option value="inactive">inactive</option>
                   </select>

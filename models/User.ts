@@ -56,7 +56,7 @@ export const User = sequelize.define('User', {
   isEmailVerified: {
     type: DataTypes.BOOLEAN,
     allowNull: false,
-    defaultValue: true,
+    defaultValue: false,
   },
 }, {
   tableName: 'users',
