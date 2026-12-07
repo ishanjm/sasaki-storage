@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import ObjectsTable from "@/components/storage/ObjectsTable";
 import QuotaBar from "@/components/storage/QuotaBar";
 import StorageStatsGrid from "@/components/storage/StorageStatsGrid";
@@ -26,6 +26,12 @@ export default function FilePortal() {
     error,
     statusMessage,
   } = useAppSelector((state) => state.storage);
+
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     dispatch(fetchBuckets());
@@ -63,6 +69,7 @@ export default function FilePortal() {
     };
   }, [objects]);
 
+  const effectiveBucket = mounted ? selectedBucket : "";
   const quotaGb = Number(process.env.NEXT_PUBLIC_OCI_FREE_QUOTA_GB) || 20;
 
   return (
@@ -120,7 +127,7 @@ export default function FilePortal() {
         totalBytes={storageStats.totalBytes}
         avgBytes={storageStats.avgBytes}
         count={storageStats.count}
-        selectedBucket={selectedBucket}
+        selectedBucket={effectiveBucket}
         largest={storageStats.largest}
         latestModified={storageStats.latestModified}
       />

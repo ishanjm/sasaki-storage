@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   createFolder,
@@ -14,8 +14,15 @@ export default function UploadDropzone() {
   const { selectedBucket, prefix, newFolderName, uploading, creatingFolder } =
     useAppSelector((state) => state.storage);
 
+  const [mounted, setMounted] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const displayBucket = mounted ? selectedBucket : "";
 
   const handleUploadFiles = async (files: FileList | null) => {
     if (!files || files.length === 0 || !selectedBucket) return;
@@ -64,7 +71,7 @@ export default function UploadDropzone() {
         <div>
           <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
             Upload files to{" "}
-            <span className="font-semibold">{selectedBucket || "bucket"}</span>
+            <span className="font-semibold">{displayBucket || "bucket"}</span>
           </p>
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
             Drag and drop files here, or click Browse to select files.
@@ -107,7 +114,7 @@ export default function UploadDropzone() {
           />
           <button
             type="button"
-            disabled={!selectedBucket || uploading}
+            disabled={!displayBucket || uploading}
             onClick={() => fileInputRef.current?.click()}
             className="h-9 rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
           >

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatBytes, formatDate } from "@/lib/format";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { deleteObject, setSearch } from "@/store/storageSlice";
@@ -10,6 +10,13 @@ export default function ObjectsTable() {
   const { selectedBucket, objects, search, loadingObjects } = useAppSelector(
     (state) => state.storage
   );
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const displayBucket = mounted ? selectedBucket : "";
 
   const filteredObjects = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -66,7 +73,7 @@ export default function ObjectsTable() {
                   colSpan={4}
                   className="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400"
                 >
-                  {selectedBucket
+                  {displayBucket
                     ? "No objects found in this bucket."
                     : "Select a bucket to view objects."}
                 </td>
