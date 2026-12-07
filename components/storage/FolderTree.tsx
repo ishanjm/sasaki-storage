@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { setCurrentPath } from "@/store/storageSlice";
+import { setCurrentPath, setSelectedObject } from "@/store/storageSlice";
 
 interface TreeNode {
   name: string;
@@ -118,7 +118,7 @@ function TreeBranch({
   expanded: Set<string>;
   onToggle: (path: string) => void;
   onSelectFolder: (path: string) => void;
-  onSelectFile: (parentPath: string) => void;
+  onSelectFile: (parentPath: string, filePath: string) => void;
 }) {
   const hasChildren = node.children.length > 0;
   const isExpanded = expanded.has(node.path);
@@ -157,7 +157,7 @@ function TreeBranch({
           onClick={() =>
             node.isFolder
               ? onSelectFolder(node.path)
-              : onSelectFile(node.parentPath)
+              : onSelectFile(node.parentPath, node.path)
           }
           className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
           title={node.path}
@@ -262,9 +262,11 @@ export default function FolderTree() {
                     dispatch(setCurrentPath(path));
                     setExpanded((prev) => new Set(prev).add(path));
                   }}
-                  onSelectFile={(parentPath) =>
-                    dispatch(setCurrentPath(parentPath))
-                  }
+                  onSelectFile={(parentPath, filePath) => {
+                    dispatch(setCurrentPath(parentPath));
+                    const found = objects.find((o) => o.name === filePath) || null;
+                    dispatch(setSelectedObject(found));
+                  }}
                 />
               ))}
             </ul>

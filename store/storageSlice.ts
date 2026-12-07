@@ -19,6 +19,7 @@ export interface StorageState {
   selectedBucket: string;
   namespace: string;
   objects: StorageObject[];
+  selectedObject: StorageObject | null;
   search: string;
   prefix: string;
   currentPath: string;
@@ -37,6 +38,7 @@ const initialState: StorageState = {
   selectedBucket: "",
   namespace: "",
   objects: [],
+  selectedObject: null,
   search: "",
   prefix: "",
   currentPath: "",
@@ -211,6 +213,10 @@ const storageSlice = createSlice({
     setSelectedBucket(state, action: PayloadAction<string>) {
       state.selectedBucket = action.payload;
       state.currentPath = "";
+      state.selectedObject = null;
+    },
+    setSelectedObject(state, action: PayloadAction<StorageObject | null>) {
+      state.selectedObject = action.payload;
     },
     setCurrentPath(state, action: PayloadAction<string>) {
       state.currentPath = action.payload;
@@ -298,6 +304,7 @@ const storageSlice = createSlice({
       })
       .addCase(deleteObject.fulfilled, (state, action) => {
         state.statusMessage = action.payload;
+        state.selectedObject = null;
       })
       .addCase(deleteObject.rejected, (state, action) => {
         state.error = (action.payload as string) || "Delete failed";
@@ -317,6 +324,7 @@ const storageSlice = createSlice({
 
 export const {
   setSelectedBucket,
+  setSelectedObject,
   setCurrentPath,
   setSearch,
   setPrefix,

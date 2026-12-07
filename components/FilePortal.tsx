@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import ProtectedLayout from "@/components/layout/ProtectedLayout";
+import FileDetailsPanel from "@/components/storage/FileDetailsPanel";
 import FolderTree from "@/components/storage/FolderTree";
 import ObjectsTable from "@/components/storage/ObjectsTable";
 import QuotaBar from "@/components/storage/QuotaBar";
@@ -91,6 +92,7 @@ export default function FilePortal() {
         <div className="min-w-0 flex-1">
           <ObjectsTable />
         </div>
+        <FileDetailsPanel />
       </div>
     </ProtectedLayout>
   );

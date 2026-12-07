@@ -8,6 +8,7 @@ import {
   renameObject,
   setCurrentPath,
   setSearch,
+  setSelectedObject,
   setViewMode,
   StorageObject,
 } from "@/store/storageSlice";
@@ -65,8 +66,15 @@ function FileIcon({ className = "h-4 w-4" }: { className?: string }) {
 
 export default function ObjectsTable() {
   const dispatch = useAppDispatch();
-  const { selectedBucket, objects, search, currentPath, viewMode, loadingObjects } =
-    useAppSelector((state) => state.storage);
+  const {
+    selectedBucket,
+    selectedObject,
+    objects,
+    search,
+    currentPath,
+    viewMode,
+    loadingObjects,
+  } = useAppSelector((state) => state.storage);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -277,18 +285,28 @@ export default function ObjectsTable() {
                     name: obj.name,
                   }).toString()}`;
 
+                  const isSelected =
+                    !obj.isFolder && selectedObject?.name === obj.name;
+
                   return (
                     <tr
                       key={obj.name}
+                      onClick={() => {
+                        if (!obj.isFolder) {
+                          dispatch(setSelectedObject(obj));
+                        }
+                      }}
                       onDoubleClick={() => {
                         if (obj.isFolder) {
                           dispatch(setCurrentPath(obj.name));
                         }
                       }}
-                      className={`transition hover:bg-zinc-50 dark:hover:bg-zinc-900/40 ${
-                        obj.isFolder ? "cursor-pointer select-none" : ""
-                      }`}
-                      title={obj.isFolder ? "Double-click to open folder" : undefined}
+                      className={`cursor-pointer transition ${
+                        isSelected
+                          ? "bg-indigo-50/70 dark:bg-indigo-950/30"
+                          : "hover:bg-zinc-50 dark:hover:bg-zinc-900/40"
+                      } ${obj.isFolder ? "select-none" : ""}`}
+                      title={obj.isFolder ? "Double-click to open folder" : "Click to view details"}
                     >
                       <td className="px-4 py-3 font-mono text-xs text-zinc-900 dark:text-zinc-100">
                         <div className="flex items-center gap-2">
@@ -361,18 +379,28 @@ export default function ObjectsTable() {
             const isImage = isImageFile(obj.name);
             const badge = getFileExtension(obj.name);
 
+            const isSelected =
+              !obj.isFolder && selectedObject?.name === obj.name;
+
             return (
               <div
                 key={obj.name}
+                onClick={() => {
+                  if (!obj.isFolder) {
+                    dispatch(setSelectedObject(obj));
+                  }
+                }}
                 onDoubleClick={() => {
                   if (obj.isFolder) {
                     dispatch(setCurrentPath(obj.name));
                   }
                 }}
-                title={obj.isFolder ? "Double-click to open folder" : undefined}
-                className={`flex flex-col justify-between overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 ${
-                  obj.isFolder ? "cursor-pointer select-none" : ""
-                }`}
+                title={obj.isFolder ? "Double-click to open folder" : "Click to view details"}
+                className={`flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border bg-white transition dark:bg-zinc-950 ${
+                  isSelected
+                    ? "border-indigo-500 ring-1 ring-indigo-500 dark:border-indigo-400 dark:ring-indigo-400"
+                    : "border-zinc-200 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700"
+                } ${obj.isFolder ? "select-none" : ""}`}
               >
                 <div
                   className={`flex h-36 items-center justify-center overflow-hidden border-b border-zinc-100 dark:border-zinc-800 ${
