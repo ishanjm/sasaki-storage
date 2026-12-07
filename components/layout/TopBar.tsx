@@ -43,10 +43,10 @@ export default function TopBar() {
   };
 
   return (
-    <header className="sticky top-0 z-20 w-full border-b border-zinc-200 bg-white/80 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/80">
+    <header className="sticky top-0 z-20 w-full border-b border-zinc-200/80 bg-white/85 shadow-xs backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/85">
       <div className="flex w-full flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-900 text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-900">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-xs font-bold text-white shadow-sm">
             OCI
           </div>
           <div>

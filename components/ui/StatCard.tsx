@@ -14,7 +14,7 @@ export default function StatCard({
   valueSize = "lg",
 }: StatCardProps) {
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
+    <div className="rounded-xl border border-zinc-200/80 bg-white/90 p-4 shadow-xs transition hover:border-zinc-300 hover:shadow-md dark:border-zinc-800/80 dark:bg-zinc-950/80 dark:hover:border-zinc-700">
       <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
         {label}
       </p>
