@@ -31,7 +31,7 @@ const storage =
 const storagePersistConfig = {
   key: "storage",
   storage,
-  whitelist: ["selectedBucket", "prefix", "search"],
+  whitelist: ["selectedBucket", "prefix", "search", "viewMode"],
 };
 
 const themePersistConfig = {

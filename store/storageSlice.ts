@@ -12,6 +12,8 @@ export interface StorageObject {
   md5: string | null;
 }
 
+export type ViewMode = "list" | "thumb";
+
 export interface StorageState {
   buckets: BucketItem[];
   selectedBucket: string;
@@ -20,6 +22,7 @@ export interface StorageState {
   search: string;
   prefix: string;
   newFolderName: string;
+  viewMode: ViewMode;
   loadingBuckets: boolean;
   loadingObjects: boolean;
   uploading: boolean;
@@ -36,6 +39,7 @@ const initialState: StorageState = {
   search: "",
   prefix: "",
   newFolderName: "",
+  viewMode: "list",
   loadingBuckets: false,
   loadingObjects: false,
   uploading: false,
@@ -186,6 +190,9 @@ const storageSlice = createSlice({
     setNewFolderName(state, action: PayloadAction<string>) {
       state.newFolderName = action.payload;
     },
+    setViewMode(state, action: PayloadAction<ViewMode>) {
+      state.viewMode = action.payload;
+    },
     clearMessages(state) {
       state.error = null;
       state.statusMessage = null;
@@ -269,6 +276,7 @@ export const {
   setSearch,
   setPrefix,
   setNewFolderName,
+  setViewMode,
   clearMessages,
 } = storageSlice.actions;
 
