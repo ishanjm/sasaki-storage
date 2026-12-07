@@ -28,6 +28,20 @@ export async function PUT(
     await authorizeRequest(request, UserPermission.update);
     const { id } = await context.params;
     const body = await request.json();
+
+    if (body.status === 'active') {
+      const existing = await getUserById(Number(id));
+      if (!existing) {
+        return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      }
+      if (!(existing as any).isEmailVerified) {
+        return NextResponse.json(
+          { error: 'Cannot approve user before email verification.' },
+          { status: 400 }
+        );
+      }
+    }
+
     const user = await updateUser(Number(id), body);
     return NextResponse.json({ user });
   } catch (error) {

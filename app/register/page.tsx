@@ -16,17 +16,21 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setSuccessMessage(null);
     const res = await dispatch(
       registerAsync({ firstname, lastname, email, password })
     );
     setLoading(false);
     if (registerAsync.fulfilled.match(res)) {
-      router.replace("/login");
+      setSuccessMessage(
+        "Registration successful! Please check your email to verify your account. After verification, an admin will approve your account before you can sign in."
+      );
     } else {
       setError((res.payload as string) || "Registration failed");
     }
@@ -45,6 +49,18 @@ export default function RegisterPage() {
         {error && (
           <div className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-sm text-red-700 dark:text-red-300">
             {error}
+          </div>
+        )}
+
+        {successMessage && (
+          <div className="mb-4 p-4 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 text-sm text-emerald-800 dark:text-emerald-200 space-y-2">
+            <p>{successMessage}</p>
+            <Link
+              href="/login"
+              className="inline-block font-medium underline hover:no-underline"
+            >
+              Go to Login
+            </Link>
           </div>
         )}
 

@@ -229,16 +229,25 @@ export default function UsersPage() {
                       </td>
                       {(canUpdate || canDelete) && (
                         <td className="px-4 py-3 text-right space-x-2">
-                          {canUpdate && u.status === "pending" && (
-                            <button
-                              type="button"
-                              onClick={() => setApproveTarget(u)}
-                              className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
-                              title="Approve pending user"
-                            >
-                              Approve
-                            </button>
-                          )}
+                          {canUpdate &&
+                            u.status === "pending" &&
+                            (u.isEmailVerified ? (
+                              <button
+                                type="button"
+                                onClick={() => setApproveTarget(u)}
+                                className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                                title="Approve pending user"
+                              >
+                                Approve
+                              </button>
+                            ) : (
+                              <span
+                                className="inline-flex items-center px-2 py-1 rounded-lg text-xs font-medium bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+                                title="User must verify email before approval"
+                              >
+                                Unverified
+                              </span>
+                            ))}
                           {canUpdate && (
                             <button
                               onClick={() => openEdit(u)}
@@ -374,9 +383,20 @@ export default function UsersPage() {
                     onChange={(e) => setForm({ ...form, status: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                   >
-                    <option value="active">active</option>
+                    <option
+                      value="active"
+                      disabled={Boolean(editingUser && !editingUser.isEmailVerified)}
+                    >
+                      active
+                    </option>
+                    <option value="pending">pending</option>
                     <option value="inactive">inactive</option>
                   </select>
+                  {editingUser && !editingUser.isEmailVerified && (
+                    <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+                      Email must be verified before activating this user.
+                    </p>
+                  )}
                 </div>
               </div>
 
