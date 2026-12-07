@@ -21,6 +21,7 @@ export function getOciClient(): OciClientContext {
   const tenancy = process.env.OCI_TENANCY?.trim();
   const region = process.env.OCI_REGION?.trim();
   const keyFile = process.env.OCI_KEY_FILE?.trim();
+  const privateKeyEnv = process.env.OCI_PRIVATE_KEY?.trim();
   const defaultBucket = process.env.OCI_BUCKET_NAME?.trim() || "";
 
   const missing: string[] = [];
@@ -28,7 +29,7 @@ export function getOciClient(): OciClientContext {
   if (!fingerprint) missing.push("OCI_FINGERPRINT");
   if (!tenancy) missing.push("OCI_TENANCY");
   if (!region) missing.push("OCI_REGION");
-  if (!keyFile) missing.push("OCI_KEY_FILE");
+  if (!privateKeyEnv && !keyFile) missing.push("OCI_PRIVATE_KEY or OCI_KEY_FILE");
 
   if (missing.length > 0) {
     throw new Error(
@@ -36,14 +37,18 @@ export function getOciClient(): OciClientContext {
     );
   }
 
-  const resolvedKeyPath = path.resolve(keyFile!);
-  if (!fs.existsSync(resolvedKeyPath)) {
-    throw new Error(
-      `OCI private key file not found at "${resolvedKeyPath}". Update OCI_KEY_FILE in .env.`
-    );
+  let privateKey: string;
+  if (privateKeyEnv) {
+    privateKey = privateKeyEnv.replace(/\\n/g, "\n");
+  } else {
+    const resolvedKeyPath = path.resolve(keyFile!);
+    if (!fs.existsSync(resolvedKeyPath)) {
+      throw new Error(
+        `OCI private key file not found at "${resolvedKeyPath}". Set OCI_PRIVATE_KEY (recommended for production) or update OCI_KEY_FILE in .env.`
+      );
+    }
+    privateKey = fs.readFileSync(resolvedKeyPath, "utf8");
   }
-
-  const privateKey = fs.readFileSync(resolvedKeyPath, "utf8");
 
   const provider = new oci.common.SimpleAuthenticationDetailsProvider(
     tenancy!,
