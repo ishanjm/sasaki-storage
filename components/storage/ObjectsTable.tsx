@@ -33,6 +33,36 @@ function getFileExtension(name: string): string {
   return parts.length > 1 ? parts.pop()!.toUpperCase().slice(0, 5) : "FILE";
 }
 
+function FolderIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="currentColor"
+      className={`shrink-0 text-amber-500 dark:text-amber-400 ${className}`}
+      aria-hidden="true"
+    >
+      <path d="M2 6a2 2 0 012-2h4l2 2h6a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" />
+    </svg>
+  );
+}
+
+function FileIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="currentColor"
+      className={`shrink-0 text-zinc-400 dark:text-zinc-500 ${className}`}
+      aria-hidden="true"
+    >
+      <path
+        fillRule="evenodd"
+        d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z"
+        clipRule="evenodd"
+      />
+    </svg>
+  );
+}
+
 export default function ObjectsTable() {
   const dispatch = useAppDispatch();
   const { selectedBucket, objects, search, currentPath, viewMode, loadingObjects } =
@@ -261,7 +291,14 @@ export default function ObjectsTable() {
                       title={obj.isFolder ? "Double-click to open folder" : undefined}
                     >
                       <td className="px-4 py-3 font-mono text-xs text-zinc-900 dark:text-zinc-100">
-                        {obj.displayName}
+                        <div className="flex items-center gap-2">
+                          {obj.isFolder ? <FolderIcon /> : <FileIcon />}
+                          <span className={obj.isFolder ? "font-semibold" : ""}>
+                            {obj.isFolder
+                              ? obj.displayName.replace(/\/$/, "")
+                              : obj.displayName}
+                          </span>
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
                         {obj.isFolder ? "—" : formatBytes(obj.size)}
@@ -337,8 +374,16 @@ export default function ObjectsTable() {
                   obj.isFolder ? "cursor-pointer select-none" : ""
                 }`}
               >
-                <div className="flex h-36 items-center justify-center overflow-hidden border-b border-zinc-100 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/50">
-                  {isImage ? (
+                <div
+                  className={`flex h-36 items-center justify-center overflow-hidden border-b border-zinc-100 dark:border-zinc-800 ${
+                    obj.isFolder
+                      ? "bg-amber-50/60 dark:bg-amber-950/20"
+                      : "bg-zinc-50 dark:bg-zinc-900/50"
+                  }`}
+                >
+                  {obj.isFolder ? (
+                    <FolderIcon className="h-14 w-14" />
+                  ) : isImage ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={downloadHref}
@@ -358,7 +403,9 @@ export default function ObjectsTable() {
                       className="truncate font-mono text-xs font-medium text-zinc-900 dark:text-zinc-100"
                       title={obj.name}
                     >
-                      {obj.displayName}
+                      {obj.isFolder
+                        ? obj.displayName.replace(/\/$/, "")
+                        : obj.displayName}
                     </p>
                     <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                       {obj.isFolder ? "Folder" : formatBytes(obj.size)} •{" "}

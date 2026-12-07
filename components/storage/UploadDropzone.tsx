@@ -7,7 +7,7 @@ import { setPrefix, uploadFiles } from "@/store/storageSlice";
 
 export default function UploadDropzone() {
   const dispatch = useAppDispatch();
-  const { selectedBucket, prefix, uploading } = useAppSelector(
+  const { selectedBucket, prefix, currentPath, uploading } = useAppSelector(
     (state) => state.storage
   );
 
@@ -24,10 +24,11 @@ export default function UploadDropzone() {
 
   const handleUploadFiles = async (files: FileList | null) => {
     if (!files || files.length === 0 || !selectedBucket) return;
+    const effectivePrefix = prefix.trim() || currentPath;
     await dispatch(
       uploadFiles({
         bucket: selectedBucket,
-        prefix,
+        prefix: effectivePrefix,
         files: Array.from(files),
       })
     );
@@ -62,7 +63,11 @@ export default function UploadDropzone() {
               <span className="font-semibold">{displayBucket || "bucket"}</span>
             </p>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Drag and drop files here, or click Browse to select files.
+              {dragActive
+                ? "Drop files here to upload..."
+                : `Drag and drop files here${
+                    mounted && currentPath ? ` (into /${currentPath})` : ""
+                  }, or click Browse to select files.`}
             </p>
           </div>
 
