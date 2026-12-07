@@ -2,6 +2,7 @@
 
 import { useEffect, useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   fetchUsersAsync,
@@ -121,9 +122,31 @@ export default function UsersPage() {
     setModalOpen(false);
   };
 
-  const handleDelete = async (u: User) => {
-    if (!confirm(`Delete user ${u.firstname} ${u.lastname}?`)) return;
-    await dispatch(deleteUserAsync(u.id));
+  const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [approveTarget, setApproveTarget] = useState<User | null>(null);
+  const [approving, setApproving] = useState(false);
+
+  const handleDelete = (u: User) => {
+    setDeleteTarget(u);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    await dispatch(deleteUserAsync(deleteTarget.id));
+    setDeleting(false);
+    setDeleteTarget(null);
+  };
+
+  const handleConfirmApprove = async () => {
+    if (!approveTarget) return;
+    setApproving(true);
+    await dispatch(
+      updateUserAsync({ id: approveTarget.id, data: { status: "active" } })
+    );
+    setApproving(false);
+    setApproveTarget(null);
   };
 
   return (
@@ -206,6 +229,16 @@ export default function UsersPage() {
                       </td>
                       {(canUpdate || canDelete) && (
                         <td className="px-4 py-3 text-right space-x-2">
+                          {canUpdate && u.status === "pending" && (
+                            <button
+                              type="button"
+                              onClick={() => setApproveTarget(u)}
+                              className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                              title="Approve pending user"
+                            >
+                              Approve
+                            </button>
+                          )}
                           {canUpdate && (
                             <button
                               onClick={() => openEdit(u)}
@@ -366,6 +399,34 @@ export default function UsersPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(approveTarget)}
+        title="Approve User"
+        message={
+          approveTarget
+            ? `Approve ${approveTarget.firstname} ${approveTarget.lastname} (${approveTarget.email}) to access the system?`
+            : ""
+        }
+        confirmLabel="Approve"
+        loading={approving}
+        onConfirm={handleConfirmApprove}
+        onClose={() => setApproveTarget(null)}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete User"
+        message={
+          deleteTarget
+            ? `Are you sure you want to delete user ${deleteTarget.firstname} ${deleteTarget.lastname}?`
+            : ''
+        }
+        confirmLabel="Delete"
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

@@ -27,8 +27,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
 
+    if (!(user as any).isEmailVerified) {
+      return NextResponse.json(
+        { error: 'Please verify your email address before logging in.' },
+        { status: 403 }
+      );
+    }
+
     if ((user as any).status !== 'active') {
-      return NextResponse.json({ error: 'Account is not active' }, { status: 403 });
+      return NextResponse.json(
+        { error: 'Your account is pending admin approval.' },
+        { status: 403 }
+      );
     }
 
     const payload = {

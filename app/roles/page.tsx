@@ -2,6 +2,8 @@
 
 import { useEffect, useState, FormEvent, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import AlertBanner from "@/components/ui/AlertBanner";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   fetchRolesAsync,
@@ -139,20 +141,37 @@ export default function RolesPage() {
     setModalOpen(false);
   };
 
-  const handleDelete = async (role: Role) => {
-    if (!confirm(`Delete role "${role.displayName}"?`)) return;
-    const res = await dispatch(deleteRoleAsync(role.id));
+  const [deleteTarget, setDeleteTarget] = useState<Role | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleDelete = (role: Role) => {
+    setDeleteError(null);
+    setDeleteTarget(role);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    const res = await dispatch(deleteRoleAsync(deleteTarget.id));
+    setDeleting(false);
     if (deleteRoleAsync.rejected.match(res)) {
-      alert(res.payload as string);
-    } else if (selectedRole?.id === role.id) {
+      setDeleteError(res.payload as string);
+    } else if (selectedRole?.id === deleteTarget.id) {
       setSelectedRole(null);
     }
+    setDeleteTarget(null);
   };
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       <Navbar />
       <main className="max-w-7xl mx-auto px-6 py-8">
+        {deleteError && (
+          <div className="mb-4">
+            <AlertBanner variant="error" message={deleteError} />
+          </div>
+        )}
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
@@ -391,6 +410,20 @@ export default function RolesPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete Role"
+        message={
+          deleteTarget
+            ? `Are you sure you want to delete role "${deleteTarget.displayName}"?`
+            : ''
+        }
+        confirmLabel="Delete"
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }
