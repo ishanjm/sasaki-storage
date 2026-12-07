@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getNamespace, getOciClient } from "@/lib/oci";
+import { authorizeRequest, handleAuthError } from "@/lib/apiAuth";
+import { StoragePermission } from "@/types/permission";
 
 export async function GET(req: NextRequest) {
   try {
+    await authorizeRequest(req, StoragePermission.read);
     const { client, defaultBucket } = getOciClient();
     const bucketName =
       req.nextUrl.searchParams.get("bucket")?.trim() || defaultBucket;

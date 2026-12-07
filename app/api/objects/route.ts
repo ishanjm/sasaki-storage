@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getNamespace, getOciClient } from "@/lib/oci";
+import { authorizeRequest, handleAuthError } from "@/lib/apiAuth";
+import { StoragePermission } from "@/types/permission";
 
 export async function GET(req: NextRequest) {
   try {
+    await authorizeRequest(req, StoragePermission.read);
     const { client, defaultBucket } = getOciClient();
     const bucketName =
       req.nextUrl.searchParams.get("bucket")?.trim() || defaultBucket;
@@ -44,6 +47,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    await authorizeRequest(req, StoragePermission.create);
     const { client, defaultBucket } = getOciClient();
     const contentType = req.headers.get("content-type") || "";
 
@@ -130,6 +134,7 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    await authorizeRequest(req, StoragePermission.delete);
     const { client, defaultBucket } = getOciClient();
     const bucketName =
       req.nextUrl.searchParams.get("bucket")?.trim() || defaultBucket;

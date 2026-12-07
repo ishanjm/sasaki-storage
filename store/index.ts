@@ -12,6 +12,7 @@ import {
 import createWebStorage from "redux-persist/lib/storage/createWebStorage";
 import storageReducer from "./storageSlice";
 import themeReducer from "./themeSlice";
+import authReducer from "./authSlice";
 
 const createNoopStorage = () => ({
   getItem: () => Promise.resolve(null),
@@ -39,6 +40,7 @@ const themePersistConfig = {
 const rootReducer = combineReducers({
   storage: persistReducer(storagePersistConfig, storageReducer),
   theme: persistReducer(themePersistConfig, themeReducer),
+  auth: authReducer,
 });
 
 export const store = configureStore({

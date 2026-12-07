@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { getNamespace, getOciClient } from "@/lib/oci";
+import { authorizeRequest, handleAuthError } from "@/lib/apiAuth";
+import { StoragePermission } from "@/types/permission";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    await authorizeRequest(req, StoragePermission.read);
     const { client, tenancyId, defaultBucket } = getOciClient();
     const namespaceName = await getNamespace(client);
 
