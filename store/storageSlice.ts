@@ -29,6 +29,8 @@ export interface StorageState {
   loadingObjects: boolean;
   uploading: boolean;
   creatingFolder: boolean;
+  deleting: boolean;
+  renaming: boolean;
   error: string | null;
   statusMessage: string | null;
 }
@@ -48,6 +50,8 @@ const initialState: StorageState = {
   loadingObjects: false,
   uploading: false,
   creatingFolder: false,
+  deleting: false,
+  renaming: false,
   error: null,
   statusMessage: null,
 };
@@ -299,24 +303,30 @@ const storageSlice = createSlice({
         state.error = (action.payload as string) || "Failed to create folder";
       })
       .addCase(deleteObject.pending, (state) => {
+        state.deleting = true;
         state.error = null;
         state.statusMessage = null;
       })
       .addCase(deleteObject.fulfilled, (state, action) => {
+        state.deleting = false;
         state.statusMessage = action.payload;
         state.selectedObject = null;
       })
       .addCase(deleteObject.rejected, (state, action) => {
+        state.deleting = false;
         state.error = (action.payload as string) || "Delete failed";
       })
       .addCase(renameObject.pending, (state) => {
+        state.renaming = true;
         state.error = null;
         state.statusMessage = null;
       })
       .addCase(renameObject.fulfilled, (state, action) => {
+        state.renaming = false;
         state.statusMessage = action.payload;
       })
       .addCase(renameObject.rejected, (state, action) => {
+        state.renaming = false;
         state.error = (action.payload as string) || "Rename failed";
       });
   },

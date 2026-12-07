@@ -9,6 +9,7 @@ import QuotaBar from "@/components/storage/QuotaBar";
 import StorageStatsGrid from "@/components/storage/StorageStatsGrid";
 import UploadDropzone from "@/components/storage/UploadDropzone";
 import AlertBanner from "@/components/ui/AlertBanner";
+import CrudLoader from "@/components/ui/CrudLoader";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   fetchBuckets,
@@ -94,6 +95,8 @@ export default function FilePortal() {
         </div>
         <FileDetailsPanel />
       </div>
+
+      <CrudLoader />
     </ProtectedLayout>
   );
 }

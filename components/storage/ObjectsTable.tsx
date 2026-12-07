@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import ConfirmModal from "@/components/ui/ConfirmModal";
+import PromptModal from "@/components/ui/PromptModal";
 import { formatBytes, formatDate } from "@/lib/format";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
@@ -76,6 +78,16 @@ export default function ObjectsTable() {
     loadingObjects,
   } = useAppSelector((state) => state.storage);
   const [mounted, setMounted] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    name: string;
+    isFolder: boolean;
+  } | null>(null);
+  const [renameTarget, setRenameTarget] = useState<{
+    name: string;
+    displayName: string;
+    isFolder: boolean;
+  } | null>(null);
+  const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -133,41 +145,41 @@ export default function ObjectsTable() {
     }));
   }, [currentPath]);
 
-  const handleDelete = async (objectName: string, isFolder: boolean) => {
-    if (!selectedBucket) return;
-    const label = isFolder ? `folder "${objectName}" and all its contents` : `"${objectName}"`;
-    if (!window.confirm(`Delete ${label} from ${selectedBucket}?`)) {
-      return;
-    }
-    await dispatch(deleteObject({ bucket: selectedBucket, objectName }));
+  const handleConfirmDelete = async () => {
+    if (!selectedBucket || !deleteTarget) return;
+    setActionLoading(true);
+    await dispatch(
+      deleteObject({ bucket: selectedBucket, objectName: deleteTarget.name })
+    );
+    setActionLoading(false);
+    setDeleteTarget(null);
   };
 
-  const handleRename = async (
-    objectName: string,
-    displayName: string,
-    isFolder: boolean
-  ) => {
-    if (!selectedBucket) return;
-    const cleanDisplay = isFolder ? displayName.replace(/\/$/, "") : displayName;
-    const input = window.prompt(
-      `Rename ${isFolder ? "folder" : "file"}:`,
-      cleanDisplay
-    );
-    if (!input) return;
+  const handleConfirmRename = async (input: string) => {
+    if (!selectedBucket || !renameTarget) return;
+    const cleanDisplay = renameTarget.isFolder
+      ? renameTarget.displayName.replace(/\/$/, "")
+      : renameTarget.displayName;
     const trimmed = input.trim().replace(/^\/+|\/+$/g, "");
-    if (!trimmed || trimmed === cleanDisplay) return;
+    if (!trimmed || trimmed === cleanDisplay) {
+      setRenameTarget(null);
+      return;
+    }
 
-    const newName = isFolder
+    const newName = renameTarget.isFolder
       ? `${currentPath}${trimmed}/`
       : `${currentPath}${trimmed}`;
 
+    setActionLoading(true);
     await dispatch(
       renameObject({
         bucket: selectedBucket,
-        sourceName: objectName,
+        sourceName: renameTarget.name,
         newName,
       })
     );
+    setActionLoading(false);
+    setRenameTarget(null);
   };
 
   return (
@@ -336,16 +348,27 @@ export default function ObjectsTable() {
                           )}
                           <button
                             type="button"
-                            onClick={() =>
-                              handleRename(obj.name, obj.displayName, obj.isFolder)
-                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setRenameTarget({
+                                name: obj.name,
+                                displayName: obj.displayName,
+                                isFolder: obj.isFolder,
+                              });
+                            }}
                             className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                           >
                             Rename
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDelete(obj.name, obj.isFolder)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteTarget({
+                                name: obj.name,
+                                isFolder: obj.isFolder,
+                              });
+                            }}
                             className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50 dark:border-red-900/50 dark:text-red-300 dark:hover:bg-red-950/50"
                           >
                             Delete
@@ -452,16 +475,27 @@ export default function ObjectsTable() {
                     )}
                     <button
                       type="button"
-                      onClick={() =>
-                        handleRename(obj.name, obj.displayName, obj.isFolder)
-                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setRenameTarget({
+                          name: obj.name,
+                          displayName: obj.displayName,
+                          isFolder: obj.isFolder,
+                        });
+                      }}
                       className="flex-1 rounded-md border border-zinc-300 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                     >
                       Rename
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete(obj.name, obj.isFolder)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteTarget({
+                          name: obj.name,
+                          isFolder: obj.isFolder,
+                        });
+                      }}
                       className="flex-1 rounded-md border border-red-200 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-50 dark:border-red-900/50 dark:text-red-300 dark:hover:bg-red-950/50"
                     >
                       Delete
@@ -473,6 +507,38 @@ export default function ObjectsTable() {
           })}
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title={deleteTarget?.isFolder ? "Delete Folder" : "Delete File"}
+        message={
+          deleteTarget?.isFolder
+            ? `Are you sure you want to delete folder "${deleteTarget.name}" and all its contents from ${selectedBucket}?`
+            : `Are you sure you want to delete "${deleteTarget?.name}" from ${selectedBucket}?`
+        }
+        confirmLabel="Delete"
+        variant="danger"
+        loading={actionLoading}
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
+
+      <PromptModal
+        open={Boolean(renameTarget)}
+        title={renameTarget?.isFolder ? "Rename Folder" : "Rename File"}
+        label={renameTarget ? `Current: ${renameTarget.name}` : undefined}
+        initialValue={
+          renameTarget
+            ? renameTarget.isFolder
+              ? renameTarget.displayName.replace(/\/$/, "")
+              : renameTarget.displayName
+            : ""
+        }
+        confirmLabel="Rename"
+        loading={actionLoading}
+        onSubmit={handleConfirmRename}
+        onClose={() => setRenameTarget(null)}
+      />
     </section>
   );
 }

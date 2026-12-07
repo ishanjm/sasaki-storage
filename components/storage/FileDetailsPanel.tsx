@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import { formatBytes, formatDate } from "@/lib/format";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { deleteObject, setSelectedObject } from "@/store/storageSlice";
@@ -24,6 +26,8 @@ export default function FileDetailsPanel() {
   const { selectedObject, selectedBucket } = useAppSelector(
     (state) => state.storage
   );
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   if (!selectedObject || !selectedBucket) return null;
 
@@ -34,12 +38,12 @@ export default function FileDetailsPanel() {
   }).toString()}`;
 
   const handleDelete = async () => {
-    if (!window.confirm(`Delete "${selectedObject.name}" from ${selectedBucket}?`)) {
-      return;
-    }
+    setDeleting(true);
     await dispatch(
       deleteObject({ bucket: selectedBucket, objectName: selectedObject.name })
     );
+    setDeleting(false);
+    setConfirmOpen(false);
   };
 
   return (
@@ -117,12 +121,23 @@ export default function FileDetailsPanel() {
         </a>
         <button
           type="button"
-          onClick={handleDelete}
+          onClick={() => setConfirmOpen(true)}
           className="flex-1 rounded-lg border border-red-200 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50 dark:border-red-900/50 dark:text-red-300 dark:hover:bg-red-950/50"
         >
           Delete
         </button>
       </div>
+
+      <ConfirmModal
+        open={confirmOpen}
+        title="Delete File"
+        message={`Are you sure you want to delete "${selectedObject.name}" from ${selectedBucket}?`}
+        confirmLabel="Delete"
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleDelete}
+        onClose={() => setConfirmOpen(false)}
+      />
     </aside>
   );
 }
