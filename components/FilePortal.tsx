@@ -1,18 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
-interface BucketItem {
-  name: string;
-  timeCreated?: string;
-}
-
-interface StorageObject {
-  name: string;
-  size: number;
-  timeModified: string | null;
-  md5: string | null;
-}
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import {
+  createFolder,
+  deleteObject,
+  fetchBuckets,
+  fetchObjects,
+  setNewFolderName,
+  setPrefix,
+  setSearch,
+  setSelectedBucket,
+  StorageObject,
+  uploadFiles,
+} from "@/store/storageSlice";
 
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
@@ -29,142 +30,59 @@ function formatDate(iso: string | null): string {
 }
 
 export default function FilePortal() {
-  const [buckets, setBuckets] = useState<BucketItem[]>([]);
-  const [selectedBucket, setSelectedBucket] = useState<string>("");
-  const [namespace, setNamespace] = useState<string>("");
-  const [objects, setObjects] = useState<StorageObject[]>([]);
-  const [search, setSearch] = useState<string>("");
-  const [prefix, setPrefix] = useState<string>("");
-  const [newFolderName, setNewFolderName] = useState<string>("");
-  const [creatingFolder, setCreatingFolder] = useState<boolean>(false);
-  const [loadingBuckets, setLoadingBuckets] = useState<boolean>(true);
-  const [loadingObjects, setLoadingObjects] = useState<boolean>(false);
-  const [uploading, setUploading] = useState<boolean>(false);
+  const dispatch = useAppDispatch();
+  const {
+    buckets,
+    selectedBucket,
+    namespace,
+    objects,
+    search,
+    prefix,
+    newFolderName,
+    loadingBuckets,
+    loadingObjects,
+    uploading,
+    creatingFolder,
+    error,
+    statusMessage,
+  } = useAppSelector((state) => state.storage);
+
   const [dragActive, setDragActive] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const loadBuckets = useCallback(async () => {
-    setLoadingBuckets(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/buckets");
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to load buckets");
-      }
-      setNamespace(data.namespace || "");
-      setBuckets(data.buckets || []);
-      const initial =
-        data.defaultBucket ||
-        (data.buckets && data.buckets.length > 0 ? data.buckets[0].name : "");
-      setSelectedBucket((prev) => prev || initial);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load buckets");
-    } finally {
-      setLoadingBuckets(false);
-    }
-  }, []);
-
-  const loadObjects = useCallback(async (bucket: string) => {
-    if (!bucket) {
-      setObjects([]);
-      return;
-    }
-    setLoadingObjects(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams({ bucket });
-      const res = await fetch(`/api/objects?${params.toString()}`);
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to load objects");
-      }
-      setObjects(data.objects || []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load objects");
-    } finally {
-      setLoadingObjects(false);
-    }
-  }, []);
-
   useEffect(() => {
-    loadBuckets();
-  }, [loadBuckets]);
+    dispatch(fetchBuckets());
+  }, [dispatch]);
 
   useEffect(() => {
     if (selectedBucket) {
-      loadObjects(selectedBucket);
+      dispatch(fetchObjects(selectedBucket));
     }
-  }, [selectedBucket, loadObjects]);
+  }, [dispatch, selectedBucket]);
 
   const handleUploadFiles = async (files: FileList | null) => {
     if (!files || files.length === 0 || !selectedBucket) return;
-    setUploading(true);
-    setError(null);
-    setStatusMessage(null);
-
-    try {
-      const cleanPrefix = prefix.trim().replace(/^\/+|\/+$/g, "");
-      for (const file of Array.from(files)) {
-        const objectName = cleanPrefix ? `${cleanPrefix}/${file.name}` : file.name;
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("bucket", selectedBucket);
-        formData.append("name", objectName);
-
-        const res = await fetch("/api/objects", {
-          method: "POST",
-          body: formData,
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || `Failed to upload ${file.name}`);
-        }
-      }
-      setStatusMessage(
-        `Uploaded ${files.length} file${files.length > 1 ? "s" : ""} to ${selectedBucket}.`
-      );
-      await loadObjects(selectedBucket);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setUploading(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
+    await dispatch(
+      uploadFiles({
+        bucket: selectedBucket,
+        prefix,
+        files: Array.from(files),
+      })
+    );
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
     }
   };
 
   const handleCreateFolder = async () => {
     const clean = newFolderName.trim().replace(/^\/+|\/+$/g, "");
     if (!clean || !selectedBucket) return;
-    setCreatingFolder(true);
-    setError(null);
-    setStatusMessage(null);
-
-    try {
-      const res = await fetch("/api/objects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          bucket: selectedBucket,
-          folderName: clean,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to create folder");
-      }
-      setNewFolderName("");
-      setStatusMessage(`Created folder "${data.name}".`);
-      await loadObjects(selectedBucket);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create folder");
-    } finally {
-      setCreatingFolder(false);
-    }
+    await dispatch(
+      createFolder({
+        bucket: selectedBucket,
+        folderName: clean,
+      })
+    );
   };
 
   const handleDelete = async (objectName: string) => {
@@ -172,25 +90,12 @@ export default function FilePortal() {
     if (!window.confirm(`Delete "${objectName}" from ${selectedBucket}?`)) {
       return;
     }
-    setError(null);
-    setStatusMessage(null);
-    try {
-      const params = new URLSearchParams({
+    await dispatch(
+      deleteObject({
         bucket: selectedBucket,
-        name: objectName,
-      });
-      const res = await fetch(`/api/objects?${params.toString()}`, {
-        method: "DELETE",
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to delete object");
-      }
-      setStatusMessage(`Deleted "${objectName}".`);
-      await loadObjects(selectedBucket);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed");
-    }
+        objectName,
+      })
+    );
   };
 
   const filteredObjects = useMemo(() => {
@@ -216,26 +121,28 @@ export default function FilePortal() {
       }
     }
 
-    const topObjects = [...objects]
-      .sort((a, b) => b.size - a.size)
-      .slice(0, 6);
-
     return {
       totalBytes,
       count: objects.length,
       avgBytes: objects.length > 0 ? Math.round(totalBytes / objects.length) : 0,
       largest,
       latestModified: latestTime ? new Date(latestTime).toISOString() : null,
-      topObjects,
     };
   }, [objects]);
+
+  const quotaGb = Number(process.env.NEXT_PUBLIC_OCI_FREE_QUOTA_GB) || 20;
+  const quotaBytes = quotaGb * 1024 * 1024 * 1024;
+  const usedBytes = storageStats.totalBytes;
+  const remainingBytes = Math.max(0, quotaBytes - usedBytes);
+  const usedPct = Math.min(100, (usedBytes / quotaBytes) * 100);
+  const remainingPct = Math.max(0, 100 - usedPct);
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8">
       <header className="flex flex-col gap-4 border-b border-zinc-200 pb-6 dark:border-zinc-800 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-            SASAKI Storage
+            Oracle Object Storage
           </h1>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
             {namespace ? `Namespace: ${namespace}` : "File management portal"}
@@ -246,7 +153,7 @@ export default function FilePortal() {
           <select
             aria-label="Select bucket"
             value={selectedBucket}
-            onChange={(e) => setSelectedBucket(e.target.value)}
+            onChange={(e) => dispatch(setSelectedBucket(e.target.value))}
             disabled={loadingBuckets || buckets.length === 0}
             className="h-10 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 shadow-sm focus:border-zinc-500 focus:outline-none disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
           >
@@ -265,7 +172,11 @@ export default function FilePortal() {
 
           <button
             type="button"
-            onClick={() => (selectedBucket ? loadObjects(selectedBucket) : loadBuckets())}
+            onClick={() =>
+              selectedBucket
+                ? dispatch(fetchObjects(selectedBucket))
+                : dispatch(fetchBuckets())
+            }
             disabled={loadingObjects || loadingBuckets}
             className="h-10 rounded-lg border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
@@ -342,55 +253,52 @@ export default function FilePortal() {
         </div>
       </section>
 
-      {(() => {
-        const quotaGb = Number(process.env.NEXT_PUBLIC_OCI_FREE_QUOTA_GB) || 20;
-        const quotaBytes = quotaGb * 1024 * 1024 * 1024;
-        const usedBytes = storageStats.totalBytes;
-        const remainingBytes = Math.max(0, quotaBytes - usedBytes);
-        const usedPct = Math.min(100, (usedBytes / quotaBytes) * 100);
-        const remainingPct = Math.max(0, 100 - usedPct);
+      <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+            Free Tier Storage Quota ({quotaGb} GB)
+          </h2>
+          <span className="text-xs text-zinc-500 dark:text-zinc-400">
+            {formatBytes(usedBytes)} used of {quotaGb} GB ({usedPct.toFixed(2)}%)
+          </span>
+        </div>
 
-        return (
-          <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                Free Tier Storage Quota ({quotaGb} GB)
-              </h2>
-              <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                {formatBytes(usedBytes)} used of {quotaGb} GB ({usedPct.toFixed(2)}%)
-              </span>
-            </div>
+        <div className="flex h-4 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+          <div
+            className="h-full bg-zinc-900 transition-all dark:bg-zinc-100"
+            style={{ width: `${usedPct > 0 ? Math.max(1, usedPct) : 0}%` }}
+            title={`Used: ${formatBytes(usedBytes)}`}
+          />
+          <div
+            className="h-full bg-emerald-500/80 transition-all dark:bg-emerald-400/70"
+            style={{ width: `${remainingPct}%` }}
+            title={`Remaining Free: ${formatBytes(remainingBytes)}`}
+          />
+        </div>
 
-            <div className="flex h-4 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-              <div
-                className="h-full bg-zinc-900 transition-all dark:bg-zinc-100"
-                style={{ width: `${usedPct > 0 ? Math.max(1, usedPct) : 0}%` }}
-                title={`Used: ${formatBytes(usedBytes)}`}
-              />
-              <div
-                className="h-full bg-emerald-500/80 transition-all dark:bg-emerald-400/70"
-                style={{ width: `${remainingPct}%` }}
-                title={`Remaining Free: ${formatBytes(remainingBytes)}`}
-              />
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-600 dark:text-zinc-400">
-              <div className="flex items-center gap-2">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-zinc-900 dark:bg-zinc-100" />
-                <span>
-                  Used: <strong className="text-zinc-900 dark:text-zinc-100">{formatBytes(usedBytes)}</strong> ({usedPct.toFixed(2)}%)
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500/80 dark:bg-emerald-400/70" />
-                <span>
-                  Remaining Free: <strong className="text-zinc-900 dark:text-zinc-100">{formatBytes(remainingBytes)}</strong> ({remainingPct.toFixed(2)}%)
-                </span>
-              </div>
-            </div>
-          </section>
-        );
-      })()}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-600 dark:text-zinc-400">
+          <div className="flex items-center gap-2">
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-zinc-900 dark:bg-zinc-100" />
+            <span>
+              Used:{" "}
+              <strong className="text-zinc-900 dark:text-zinc-100">
+                {formatBytes(usedBytes)}
+              </strong>{" "}
+              ({usedPct.toFixed(2)}%)
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500/80 dark:bg-emerald-400/70" />
+            <span>
+              Remaining Free:{" "}
+              <strong className="text-zinc-900 dark:text-zinc-100">
+                {formatBytes(remainingBytes)}
+              </strong>{" "}
+              ({remainingPct.toFixed(2)}%)
+            </span>
+          </div>
+        </div>
+      </section>
 
       <section
         onDragOver={(e) => {
@@ -403,10 +311,11 @@ export default function FilePortal() {
           setDragActive(false);
           handleUploadFiles(e.dataTransfer.files);
         }}
-        className={`flex flex-col gap-4 rounded-xl border-2 border-dashed p-6 transition ${dragActive
-          ? "border-zinc-900 bg-zinc-100 dark:border-zinc-100 dark:bg-zinc-900"
-          : "border-zinc-300 bg-zinc-50/60 dark:border-zinc-800 dark:bg-zinc-900/40"
-          }`}
+        className={`flex flex-col gap-4 rounded-xl border-2 border-dashed p-6 transition ${
+          dragActive
+            ? "border-zinc-900 bg-zinc-100 dark:border-zinc-100 dark:bg-zinc-900"
+            : "border-zinc-300 bg-zinc-50/60 dark:border-zinc-800 dark:bg-zinc-900/40"
+        }`}
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -423,7 +332,7 @@ export default function FilePortal() {
             <input
               type="text"
               value={newFolderName}
-              onChange={(e) => setNewFolderName(e.target.value)}
+              onChange={(e) => dispatch(setNewFolderName(e.target.value))}
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleCreateFolder();
               }}
@@ -442,7 +351,7 @@ export default function FilePortal() {
             <input
               type="text"
               value={prefix}
-              onChange={(e) => setPrefix(e.target.value)}
+              onChange={(e) => dispatch(setPrefix(e.target.value))}
               placeholder="Optional folder prefix (e.g. docs/2026)"
               className="h-9 w-56 rounded-lg border border-zinc-300 bg-white px-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
             />
@@ -473,7 +382,7 @@ export default function FilePortal() {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => dispatch(setSearch(e.target.value))}
             placeholder="Filter by file name..."
             className="h-9 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:outline-none sm:w-64 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
           />
