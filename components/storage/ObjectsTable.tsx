@@ -3,7 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatBytes, formatDate } from "@/lib/format";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { deleteObject, setSearch, setViewMode } from "@/store/storageSlice";
+import {
+  deleteObject,
+  setCurrentPath,
+  setSearch,
+  setViewMode,
+  StorageObject,
+} from "@/store/storageSlice";
 
 const IMAGE_EXTENSIONS = new Set([
   "png",
@@ -28,7 +34,7 @@ function getFileExtension(name: string): string {
 
 export default function ObjectsTable() {
   const dispatch = useAppDispatch();
-  const { selectedBucket, objects, search, viewMode, loadingObjects } =
+  const { selectedBucket, objects, search, currentPath, viewMode, loadingObjects } =
     useAppSelector((state) => state.storage);
   const [mounted, setMounted] = useState(false);
 
@@ -41,9 +47,52 @@ export default function ObjectsTable() {
 
   const filteredObjects = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return objects;
-    return objects.filter((obj) => obj.name.toLowerCase().includes(q));
-  }, [objects, search]);
+    const folderMap = new Map<string, StorageObject & { isFolder: boolean; displayName: string }>();
+    const files: Array<StorageObject & { isFolder: boolean; displayName: string }> = [];
+
+    for (const obj of objects) {
+      if (currentPath && !obj.name.startsWith(currentPath)) continue;
+      const relative = obj.name.slice(currentPath.length);
+      if (!relative) continue;
+
+      const slashIdx = relative.indexOf("/");
+      if (slashIdx !== -1) {
+        const folderSegment = relative.slice(0, slashIdx);
+        const folderPath = `${currentPath}${folderSegment}/`;
+        if (!folderMap.has(folderPath)) {
+          folderMap.set(folderPath, {
+            name: folderPath,
+            displayName: `${folderSegment}/`,
+            size: 0,
+            timeModified: obj.timeModified,
+            md5: null,
+            isFolder: true,
+          });
+        }
+      } else {
+        files.push({
+          ...obj,
+          displayName: relative,
+          isFolder: false,
+        });
+      }
+    }
+
+    const combined = [...Array.from(folderMap.values()), ...files];
+    if (!q) return combined;
+    return combined.filter((item) =>
+      item.displayName.toLowerCase().includes(q)
+    );
+  }, [objects, search, currentPath]);
+
+  const breadcrumbs = useMemo(() => {
+    if (!currentPath) return [];
+    const parts = currentPath.split("/").filter(Boolean);
+    return parts.map((part, idx) => ({
+      label: part,
+      path: `${parts.slice(0, idx + 1).join("/")}/`,
+    }));
+  }, [currentPath]);
 
   const handleDelete = async (objectName: string) => {
     if (!selectedBucket) return;
@@ -56,9 +105,38 @@ export default function ObjectsTable() {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-          Objects ({filteredObjects.length})
-        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+            Objects ({filteredObjects.length})
+          </h2>
+          {currentPath && (
+            <nav
+              aria-label="Folder breadcrumbs"
+              className="flex flex-wrap items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400"
+            >
+              <span>•</span>
+              <button
+                type="button"
+                onClick={() => dispatch(setCurrentPath(""))}
+                className="font-medium text-zinc-700 hover:underline dark:text-zinc-200"
+              >
+                Root
+              </button>
+              {breadcrumbs.map((crumb) => (
+                <span key={crumb.path} className="flex items-center gap-1">
+                  <span>/</span>
+                  <button
+                    type="button"
+                    onClick={() => dispatch(setCurrentPath(crumb.path))}
+                    className="font-medium text-zinc-700 hover:underline dark:text-zinc-200"
+                  >
+                    {crumb.label}
+                  </button>
+                </span>
+              ))}
+            </nav>
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div
@@ -142,13 +220,21 @@ export default function ObjectsTable() {
                   return (
                     <tr
                       key={obj.name}
-                      className="transition hover:bg-zinc-50 dark:hover:bg-zinc-900/40"
+                      onDoubleClick={() => {
+                        if (obj.isFolder) {
+                          dispatch(setCurrentPath(obj.name));
+                        }
+                      }}
+                      className={`transition hover:bg-zinc-50 dark:hover:bg-zinc-900/40 ${
+                        obj.isFolder ? "cursor-pointer select-none" : ""
+                      }`}
+                      title={obj.isFolder ? "Double-click to open folder" : undefined}
                     >
                       <td className="px-4 py-3 font-mono text-xs text-zinc-900 dark:text-zinc-100">
-                        {obj.name}
+                        {obj.displayName}
                       </td>
                       <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                        {formatBytes(obj.size)}
+                        {obj.isFolder ? "—" : formatBytes(obj.size)}
                       </td>
                       <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">
                         {formatDate(obj.timeModified)}
@@ -200,7 +286,15 @@ export default function ObjectsTable() {
             return (
               <div
                 key={obj.name}
-                className="flex flex-col justify-between overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
+                onDoubleClick={() => {
+                  if (obj.isFolder) {
+                    dispatch(setCurrentPath(obj.name));
+                  }
+                }}
+                title={obj.isFolder ? "Double-click to open folder" : undefined}
+                className={`flex flex-col justify-between overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 ${
+                  obj.isFolder ? "cursor-pointer select-none" : ""
+                }`}
               >
                 <div className="flex h-36 items-center justify-center overflow-hidden border-b border-zinc-100 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/50">
                   {isImage ? (
@@ -223,10 +317,11 @@ export default function ObjectsTable() {
                       className="truncate font-mono text-xs font-medium text-zinc-900 dark:text-zinc-100"
                       title={obj.name}
                     >
-                      {obj.name}
+                      {obj.displayName}
                     </p>
                     <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                      {formatBytes(obj.size)} • {formatDate(obj.timeModified)}
+                      {obj.isFolder ? "Folder" : formatBytes(obj.size)} •{" "}
+                      {formatDate(obj.timeModified)}
                     </p>
                   </div>
 

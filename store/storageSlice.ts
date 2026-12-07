@@ -21,6 +21,7 @@ export interface StorageState {
   objects: StorageObject[];
   search: string;
   prefix: string;
+  currentPath: string;
   newFolderName: string;
   viewMode: ViewMode;
   loadingBuckets: boolean;
@@ -38,6 +39,7 @@ const initialState: StorageState = {
   objects: [],
   search: "",
   prefix: "",
+  currentPath: "",
   newFolderName: "",
   viewMode: "list",
   loadingBuckets: false,
@@ -180,6 +182,10 @@ const storageSlice = createSlice({
   reducers: {
     setSelectedBucket(state, action: PayloadAction<string>) {
       state.selectedBucket = action.payload;
+      state.currentPath = "";
+    },
+    setCurrentPath(state, action: PayloadAction<string>) {
+      state.currentPath = action.payload;
     },
     setSearch(state, action: PayloadAction<string>) {
       state.search = action.payload;
@@ -273,6 +279,7 @@ const storageSlice = createSlice({
 
 export const {
   setSelectedBucket,
+  setCurrentPath,
   setSearch,
   setPrefix,
   setNewFolderName,
