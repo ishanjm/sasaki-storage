@@ -8,7 +8,14 @@ export interface OciClientContext {
   defaultBucket: string;
 }
 
+let cachedContext: OciClientContext | null = null;
+let cachedNamespace: string | null = null;
+
 export function getOciClient(): OciClientContext {
+  if (cachedContext) {
+    return cachedContext;
+  }
+
   const user = process.env.OCI_USER?.trim();
   const fingerprint = process.env.OCI_FINGERPRINT?.trim();
   const tenancy = process.env.OCI_TENANCY?.trim();
@@ -51,16 +58,22 @@ export function getOciClient(): OciClientContext {
     authenticationDetailsProvider: provider,
   });
 
-  return {
+  cachedContext = {
     client,
     tenancyId: tenancy!,
     defaultBucket,
   };
+
+  return cachedContext;
 }
 
 export async function getNamespace(
   client: oci.objectstorage.ObjectStorageClient
 ): Promise<string> {
+  if (cachedNamespace) {
+    return cachedNamespace;
+  }
   const res = await client.getNamespace({});
-  return res.value;
+  cachedNamespace = res.value;
+  return cachedNamespace;
 }

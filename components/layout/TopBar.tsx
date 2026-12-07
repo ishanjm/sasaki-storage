@@ -11,6 +11,13 @@ import {
   setSelectedBucket,
 } from "@/store/storageSlice";
 
+interface AuthUser {
+  firstname?: string;
+  lastname?: string;
+  email?: string;
+  role?: string;
+}
+
 export default function TopBar() {
   const router = useRouter();
   const dispatch = useAppDispatch();
@@ -23,13 +30,14 @@ export default function TopBar() {
   } = useAppSelector((state) => state.storage);
 
   const [mounted, setMounted] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
 
   useEffect(() => {
     setMounted(true);
     fetch("/api/auth/me")
-      .then((res) => setIsAuthenticated(res.ok))
-      .catch(() => setIsAuthenticated(false));
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setUser(data?.user ?? null))
+      .catch(() => setUser(null));
   }, []);
 
   const displayBucket = mounted ? selectedBucket : "";
@@ -96,14 +104,33 @@ export default function TopBar() {
           <ThemeToggle />
 
           {mounted &&
-            (isAuthenticated ? (
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="h-9 rounded-lg bg-zinc-900 px-3.5 text-sm font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
-              >
-                Logout
-              </button>
+            (user ? (
+              <div className="flex items-center gap-2.5">
+                <div className="hidden items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 sm:flex dark:border-zinc-800 dark:bg-zinc-900">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-[11px] font-semibold text-white">
+                    {(user.firstname?.[0] || user.email?.[0] || "U").toUpperCase()}
+                  </span>
+                  <div className="leading-tight">
+                    <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                      {user.firstname || user.lastname
+                        ? `${user.firstname || ""} ${user.lastname || ""}`.trim()
+                        : user.email}
+                    </p>
+                    {user.role && (
+                      <p className="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        {user.role}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="h-9 rounded-lg bg-zinc-900 px-3.5 text-sm font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+                >
+                  Logout
+                </button>
+              </div>
             ) : (
               <Link
                 href="/login"
