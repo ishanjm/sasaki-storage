@@ -10,6 +10,7 @@ import StorageStatsGrid from "@/components/storage/StorageStatsGrid";
 import UploadDropzone from "@/components/storage/UploadDropzone";
 import AlertBanner from "@/components/ui/AlertBanner";
 import CrudLoader from "@/components/ui/CrudLoader";
+import PageLoader from "@/components/ui/PageLoader";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   fetchBuckets,
@@ -19,9 +20,14 @@ import {
 
 export default function FilePortal() {
   const dispatch = useAppDispatch();
-  const { selectedBucket, objects, error, statusMessage } = useAppSelector(
-    (state) => state.storage
-  );
+  const {
+    selectedBucket,
+    objects,
+    loadingBuckets,
+    loadingObjects,
+    error,
+    statusMessage,
+  } = useAppSelector((state) => state.storage);
 
   const [mounted, setMounted] = useState(false);
 
@@ -67,6 +73,8 @@ export default function FilePortal() {
 
   const effectiveBucket = mounted ? selectedBucket : "";
   const quotaGb = Number(process.env.NEXT_PUBLIC_OCI_FREE_QUOTA_GB) || 20;
+  const isInitialLoading =
+    (loadingBuckets || loadingObjects) && objects.length === 0 && !error;
 
   return (
     <ProtectedLayout>
@@ -75,26 +83,32 @@ export default function FilePortal() {
         <AlertBanner variant="success" message={statusMessage} />
       )}
 
-      <StorageStatsGrid
-        totalBytes={storageStats.totalBytes}
-        avgBytes={storageStats.avgBytes}
-        count={storageStats.count}
-        selectedBucket={effectiveBucket}
-        largest={storageStats.largest}
-        latestModified={storageStats.latestModified}
-      />
+      {isInitialLoading ? (
+        <PageLoader label="Loading storage data..." />
+      ) : (
+        <>
+          <StorageStatsGrid
+            totalBytes={storageStats.totalBytes}
+            avgBytes={storageStats.avgBytes}
+            count={storageStats.count}
+            selectedBucket={effectiveBucket}
+            largest={storageStats.largest}
+            latestModified={storageStats.latestModified}
+          />
 
-      <QuotaBar usedBytes={storageStats.totalBytes} quotaGb={quotaGb} />
+          <QuotaBar usedBytes={storageStats.totalBytes} quotaGb={quotaGb} />
 
-      <UploadDropzone />
+          <UploadDropzone />
 
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <FolderTree />
-        <div className="min-w-0 flex-1">
-          <ObjectsTable />
-        </div>
-        <FileDetailsPanel />
-      </div>
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+            <FolderTree />
+            <div className="min-w-0 flex-1">
+              <ObjectsTable />
+            </div>
+            <FileDetailsPanel />
+          </div>
+        </>
+      )}
 
       <CrudLoader />
     </ProtectedLayout>
